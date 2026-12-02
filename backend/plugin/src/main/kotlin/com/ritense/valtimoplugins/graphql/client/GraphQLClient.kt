@@ -45,11 +45,13 @@ class GraphQLClient(
         variables: Map<String, Any?>,
         authentication: GraphQLAuthentication = NoAuthentication,
     ): Map<String, Any>? {
-        val cachedClient = graphQlClientCache.computeIfAbsent(graphqlUrl) {
-            HttpSyncGraphQlClient.builder(restClient)
-                .url(graphqlUrl)
-                .build()
-        }
+        val cachedClient =
+            graphQlClientCache.computeIfAbsent(graphqlUrl) {
+                HttpSyncGraphQlClient
+                    .builder(restClient)
+                    .url(graphqlUrl)
+                    .build()
+            }
         if (authentication !is OAuth2Authentication) {
             return execute(cachedClient, query, variables)
         }
@@ -73,12 +75,14 @@ class GraphQLClient(
         query: String,
         variables: Map<String, Any?>,
     ): Map<String, Any>? {
-        val response = client.document(query)
-            .variables(variables)
-            .executeSync()
+        val response =
+            client
+                .document(query)
+                .variables(variables)
+                .executeSync()
 
         if (response.errors.isNotEmpty()) {
-            throw IllegalStateException("GraphQL errors: ${response.errors.joinToString { it.message }}")
+            throw IllegalStateException("GraphQL errors: ${response.errors.joinToString { it.message.orEmpty() }}")
         }
 
         return response.getData<Map<String, Any>>()

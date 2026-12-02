@@ -39,12 +39,19 @@ internal class PemLoaderTest {
     @Test
     fun `should reject malformed PEM with property name`() {
         val noPem = assertThrows<InvalidPluginPropertyException> { PemLoader.loadPrivateKey("not a key") }
-        val badBase64 = assertThrows<InvalidPluginPropertyException> {
-            PemLoader.loadPrivateKey("-----BEGIN PRIVATE KEY-----\n!!!notbase64!!!\n-----END PRIVATE KEY-----")
-        }
-        val truncated = assertThrows<InvalidPluginPropertyException> {
-            PemLoader.loadPrivateKey(TestKeys.RSA_PKCS8.lines().filterIndexed { i, _ -> i != 3 }.joinToString("\n"))
-        }
+        val badBase64 =
+            assertThrows<InvalidPluginPropertyException> {
+                PemLoader.loadPrivateKey("-----BEGIN PRIVATE KEY-----\n!!!notbase64!!!\n-----END PRIVATE KEY-----")
+            }
+        val truncated =
+            assertThrows<InvalidPluginPropertyException> {
+                PemLoader.loadPrivateKey(
+                    TestKeys.RSA_PKCS8
+                        .lines()
+                        .filterIndexed { i, _ -> i != 3 }
+                        .joinToString("\n"),
+                )
+            }
 
         listOf(noPem, badBase64, truncated).forEach { assertEquals("privateKey", it.property) }
         assertEquals("privateKey: is not in PEM format", noPem.message)
@@ -67,9 +74,13 @@ internal class PemLoaderTest {
 
     @Test
     fun `should reject certificate that does not belong to the private key`() {
-        val e = assertThrows<InvalidPluginPropertyException> {
-            PemLoader.requireMatchingKeyPair(PemLoader.loadPrivateKey(TestKeys.OTHER_RSA_PKCS8), PemLoader.loadCertificate(TestKeys.CERTIFICATE))
-        }
+        val e =
+            assertThrows<InvalidPluginPropertyException> {
+                PemLoader.requireMatchingKeyPair(
+                    PemLoader.loadPrivateKey(TestKeys.OTHER_RSA_PKCS8),
+                    PemLoader.loadCertificate(TestKeys.CERTIFICATE),
+                )
+            }
 
         assertEquals("certificate", e.property)
     }
@@ -77,7 +88,10 @@ internal class PemLoaderTest {
     @Test
     fun `error messages should never contain key material`() {
         val keyBody = TestKeys.RSA_PKCS8.lines()[1]
-        val e = assertThrows<InvalidPluginPropertyException> { PemLoader.loadPrivateKey(TestKeys.RSA_PKCS8.replace("PRIVATE KEY", "PUBLIC KEY")) }
+        val e =
+            assertThrows<InvalidPluginPropertyException> {
+                PemLoader.loadPrivateKey(TestKeys.RSA_PKCS8.replace("PRIVATE KEY", "PUBLIC KEY"))
+            }
 
         assert(!e.message!!.contains(keyBody))
     }
