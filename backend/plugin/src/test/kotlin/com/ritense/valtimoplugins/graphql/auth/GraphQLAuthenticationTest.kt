@@ -37,43 +37,73 @@ internal class GraphQLAuthenticationTest {
     fun `existing configuration without authType but with tokenUrl should be CLIENT_SECRET as before`() {
         assertEquals(
             ClientSecretAuthentication("https://idp.example.com/token", "client", "secret"),
-            GraphQLAuthentication.of(null, tokenUrl = "https://idp.example.com/token", clientId = "client", clientSecret = "secret"),
+            GraphQLAuthentication.of(
+                null,
+                tokenUrl = "https://idp.example.com/token",
+                clientId = "client",
+                clientSecret = "secret",
+            ),
         )
     }
 
     @Test
     fun `existing incomplete OAuth2 configuration should fail with the missing property`() {
-        val e = assertThrows<InvalidPluginPropertyException> {
-            GraphQLAuthentication.of(null, tokenUrl = "https://idp.example.com/token", clientId = "client")
-        }
+        val e =
+            assertThrows<InvalidPluginPropertyException> {
+                GraphQLAuthentication.of(null, tokenUrl = "https://idp.example.com/token", clientId = "client")
+            }
 
         assertEquals("clientSecret", e.property)
     }
 
     @Test
     fun `NONE should ignore properties of other auth types`() {
-        assertEquals(NoAuthentication, GraphQLAuthentication.of(NONE, tokenUrl = "x", clientId = "x", clientSecret = "x", privateKey = "x"))
+        assertEquals(
+            NoAuthentication,
+            GraphQLAuthentication.of(NONE, tokenUrl = "x", clientId = "x", clientSecret = "x", privateKey = "x"),
+        )
     }
 
     @Test
     fun `CLIENT_SECRET without tokenUrl should use Entra ID with scope derived from resourceUri`() {
-        val authentication = GraphQLAuthentication.of(
-            CLIENT_SECRET,
-            tenantId = TENANT_ID,
-            clientId = "client",
-            clientSecret = "secret",
-            resourceUri = "https://graph.microsoft.com/",
-        ) as EntraClientSecretAuthentication
+        val authentication =
+            GraphQLAuthentication.of(
+                CLIENT_SECRET,
+                tenantId = TENANT_ID,
+                clientId = "client",
+                clientSecret = "secret",
+                resourceUri = "https://graph.microsoft.com/",
+            ) as EntraClientSecretAuthentication
 
         assertEquals("https://graph.microsoft.com/.default", authentication.scope)
     }
 
     @Test
     fun `CLIENT_SECRET should only require its own properties`() {
-        assertEquals("clientId", invalidProperty { GraphQLAuthentication.of(CLIENT_SECRET, tokenUrl = "https://idp.example.com/token") })
-        assertEquals("tenantId", invalidProperty { GraphQLAuthentication.of(CLIENT_SECRET, clientId = "c", clientSecret = "s", resourceUri = "api://x") })
-        assertEquals("resourceUri", invalidProperty { GraphQLAuthentication.of(CLIENT_SECRET, tenantId = TENANT_ID, clientId = "c", clientSecret = "s") })
-        assertEquals("clientSecret", invalidProperty { GraphQLAuthentication.of(CLIENT_SECRET, tenantId = TENANT_ID, clientId = "c", resourceUri = "api://x") })
+        assertEquals(
+            "clientId",
+            invalidProperty {
+                GraphQLAuthentication.of(CLIENT_SECRET, tokenUrl = "https://idp.example.com/token")
+            },
+        )
+        assertEquals(
+            "tenantId",
+            invalidProperty {
+                GraphQLAuthentication.of(CLIENT_SECRET, clientId = "c", clientSecret = "s", resourceUri = "api://x")
+            },
+        )
+        assertEquals(
+            "resourceUri",
+            invalidProperty {
+                GraphQLAuthentication.of(CLIENT_SECRET, tenantId = TENANT_ID, clientId = "c", clientSecret = "s")
+            },
+        )
+        assertEquals(
+            "clientSecret",
+            invalidProperty {
+                GraphQLAuthentication.of(CLIENT_SECRET, tenantId = TENANT_ID, clientId = "c", resourceUri = "api://x")
+            },
+        )
     }
 
     @Test
@@ -102,15 +132,32 @@ internal class GraphQLAuthenticationTest {
 
     @Test
     fun `scope can never be supplied through resourceUri`() {
-        assertEquals("resourceUri", invalidProperty { privateKeyJwt(resourceUri = "https://graph.microsoft.com/.default") })
+        assertEquals(
+            "resourceUri",
+            invalidProperty { privateKeyJwt(resourceUri = "https://graph.microsoft.com/.default") },
+        )
         assertEquals("resourceUri", invalidProperty { privateKeyJwt(resourceUri = "api://x/.default offline_access") })
     }
 
     @Test
     fun `toString should never contain secrets`() {
-        val clientSecret = GraphQLAuthentication.of(CLIENT_SECRET, tokenUrl = "https://idp", clientId = "c", clientSecret = "s3cr3t").toString()
+        val clientSecret =
+            GraphQLAuthentication
+                .of(
+                    CLIENT_SECRET,
+                    tokenUrl = "https://idp",
+                    clientId = "c",
+                    clientSecret = "s3cr3t",
+                ).toString()
         val entraSecret =
-            GraphQLAuthentication.of(CLIENT_SECRET, tenantId = TENANT_ID, clientId = "c", clientSecret = "s3cr3t", resourceUri = "api://x").toString()
+            GraphQLAuthentication
+                .of(
+                    CLIENT_SECRET,
+                    tenantId = TENANT_ID,
+                    clientId = "c",
+                    clientSecret = "s3cr3t",
+                    resourceUri = "api://x",
+                ).toString()
 
         assertFalse(clientSecret.contains("s3cr3t"))
         assertFalse(entraSecret.contains("s3cr3t"))

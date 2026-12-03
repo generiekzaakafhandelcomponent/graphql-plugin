@@ -46,11 +46,24 @@ sealed interface GraphQLAuthentication {
             certificate: String? = null,
             resourceUri: String? = null,
         ): GraphQLAuthentication =
-            when (authType ?: if (tokenUrl.isNullOrBlank() && clientId.isNullOrBlank()) AuthType.NONE else AuthType.CLIENT_SECRET) {
+            when (
+                authType
+                    ?: if (tokenUrl.isNullOrBlank() &&
+                        clientId.isNullOrBlank()
+                    ) {
+                        AuthType.NONE
+                    } else {
+                        AuthType.CLIENT_SECRET
+                    }
+            ) {
                 AuthType.NONE -> NoAuthentication
                 AuthType.CLIENT_SECRET ->
                     if (!tokenUrl.isNullOrBlank()) {
-                        ClientSecretAuthentication(tokenUrl, required("clientId", clientId), required("clientSecret", clientSecret))
+                        ClientSecretAuthentication(
+                            tokenUrl,
+                            required("clientId", clientId),
+                            required("clientSecret", clientSecret),
+                        )
                     } else {
                         EntraClientSecretAuthentication(
                             tenantId(tenantId),
@@ -82,14 +95,22 @@ sealed interface GraphQLAuthentication {
 
         private fun tenantId(value: String?): String =
             required("tenantId", value).trim().also {
-                if (!GUID.matches(it)) throw InvalidPluginPropertyException("tenantId", "must be a GUID (directory/tenant ID)")
+                if (!GUID.matches(
+                        it,
+                    )
+                ) {
+                    throw InvalidPluginPropertyException("tenantId", "must be a GUID (directory/tenant ID)")
+                }
             }
 
         // The scope is always {resourceUri}/.default, so the resource URI must not carry a scope itself.
         private fun resourceUri(value: String?): String =
             required("resourceUri", value).trim().trimEnd('/').also {
                 if (it.any(Char::isWhitespace) || it.endsWith("/.default")) {
-                    throw InvalidPluginPropertyException("resourceUri", "must be the resource URI without scope, e.g. https://graph.microsoft.com")
+                    throw InvalidPluginPropertyException(
+                        "resourceUri",
+                        "must be the resource URI without scope, e.g. https://graph.microsoft.com",
+                    )
                 }
             }
     }
@@ -130,7 +151,8 @@ data class EntraClientSecretAuthentication(
 ) : EntraAuthentication {
     override val authType = AuthType.CLIENT_SECRET
 
-    override fun toString() = "EntraClientSecretAuthentication(tenantId=$tenantId, clientId=$clientId, resourceUri=$resourceUri)"
+    override fun toString() =
+        "EntraClientSecretAuthentication(tenantId=$tenantId, clientId=$clientId, resourceUri=$resourceUri)"
 }
 
 /** Client credentials with a client assertion signed by [privateKey] (PEM); [certificate] (PEM) is the uploaded public certificate. */
@@ -143,5 +165,6 @@ data class EntraPrivateKeyJwtAuthentication(
 ) : EntraAuthentication {
     override val authType = AuthType.PRIVATE_KEY_JWT
 
-    override fun toString() = "EntraPrivateKeyJwtAuthentication(tenantId=$tenantId, clientId=$clientId, resourceUri=$resourceUri)"
+    override fun toString() =
+        "EntraPrivateKeyJwtAuthentication(tenantId=$tenantId, clientId=$clientId, resourceUri=$resourceUri)"
 }

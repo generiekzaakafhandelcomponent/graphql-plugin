@@ -43,7 +43,12 @@ internal object TestKeys {
         roles: List<String>? = listOf("Records.Read.All"),
     ): String =
         PlainJWT(
-            JWTClaimsSet.Builder().claim("tid", tid).claim("idtyp", idtyp).claim("roles", roles).build(),
+            JWTClaimsSet
+                .Builder()
+                .claim("tid", tid)
+                .claim("idtyp", idtyp)
+                .claim("roles", roles)
+                .build(),
         ).serialize()
 
     private fun resource(name: String) = TestKeys::class.java.getResource("/auth/$name")!!.readText()
