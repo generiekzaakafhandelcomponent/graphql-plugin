@@ -47,8 +47,16 @@ internal class AccessTokenProviderTest {
     @BeforeEach
     fun setUp() {
         server = MockWebServer().apply { start() }
-        provider = AccessTokenProvider(RestClient.create(), server.url("").toString().trimEnd('/'), Duration.ofMillis(1))
-        privateKeyJwt = EntraPrivateKeyJwtAuthentication(TENANT_ID, CLIENT_ID, TestKeys.RSA_PKCS8, TestKeys.CERTIFICATE, "api://graphql-api")
+        provider =
+            AccessTokenProvider(RestClient.create(), server.url("").toString().trimEnd('/'), Duration.ofMillis(1))
+        privateKeyJwt =
+            EntraPrivateKeyJwtAuthentication(
+                TENANT_ID,
+                CLIENT_ID,
+                TestKeys.RSA_PKCS8,
+                TestKeys.CERTIFICATE,
+                "api://graphql-api",
+            )
         entraSecret = EntraClientSecretAuthentication(TENANT_ID, CLIENT_ID, "s3cr3t", "https://graph.microsoft.com")
     }
 
@@ -132,10 +140,17 @@ internal class AccessTokenProviderTest {
         val start = CountDownLatch(1)
         val executor = Executors.newFixedThreadPool(threads)
 
-        val tokens = (1..threads)
-            .map { executor.submit(Callable { start.await(); provider.getAccessToken(privateKeyJwt) }) }
-            .also { start.countDown() }
-            .map { it.get(10, TimeUnit.SECONDS) }
+        val tokens =
+            (1..threads)
+                .map {
+                    executor.submit(
+                        Callable {
+                            start.await()
+                            provider.getAccessToken(privateKeyJwt)
+                        },
+                    )
+                }.also { start.countDown() }
+                .map { it.get(10, TimeUnit.SECONDS) }
         executor.shutdown()
 
         assertEquals(setOf(TestKeys.accessToken()), tokens.toSet())
@@ -182,7 +197,10 @@ internal class AccessTokenProviderTest {
 
         val e = assertThrows<TokenRequestException> { provider.getAccessToken(privateKeyJwt) }
 
-        assertEquals("Token request to ${server.hostName} failed with HTTP 401: invalid_client (AADSTS700027)", e.message)
+        assertEquals(
+            "Token request to ${server.hostName} failed with HTTP 401: invalid_client (AADSTS700027)",
+            e.message,
+        )
         val assertion = form(server.takeRequest())["client_assertion"]!!
         assertFalse(e.stackTraceToString().contains(assertion))
         assertEquals(1, server.requestCount)
@@ -191,13 +209,20 @@ internal class AccessTokenProviderTest {
     @Test
     fun `should map unauthorized_client without leaking the client secret`() {
         server.enqueue(
-            MockResponse().setResponseCode(400).setHeader("Content-Type", "application/json")
-                .setBody("""{"error":"unauthorized_client","error_description":"AADSTS700016: Application not found in the directory."}"""),
+            MockResponse()
+                .setResponseCode(400)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"error":"unauthorized_client","error_description":"AADSTS700016: Application not found in the directory."}""",
+                ),
         )
 
         val e = assertThrows<TokenRequestException> { provider.getAccessToken(entraSecret) }
 
-        assertEquals("Token request to ${server.hostName} failed with HTTP 400: unauthorized_client (AADSTS700016)", e.message)
+        assertEquals(
+            "Token request to ${server.hostName} failed with HTTP 400: unauthorized_client (AADSTS700016)",
+            e.message,
+        )
         assertFalse(e.stackTraceToString().contains("s3cr3t"))
     }
 
@@ -232,7 +257,8 @@ internal class AccessTokenProviderTest {
     private fun tokenResponse(
         accessToken: String,
         expiresIn: Int = 3599,
-    ) = MockResponse().setHeader("Content-Type", "application/json")
+    ) = MockResponse()
+        .setHeader("Content-Type", "application/json")
         .setBody("""{"token_type":"Bearer","expires_in":$expiresIn,"access_token":"$accessToken"}""")
 
     private fun form(request: RecordedRequest): Map<String, String> =

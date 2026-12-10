@@ -16,8 +16,6 @@
 
 package com.ritense.valtimoplugins.graphql.plugin
 
-import com.fasterxml.jackson.core.type.TypeReference
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.ritense.plugin.annotation.Plugin
 import com.ritense.plugin.annotation.PluginAction
 import com.ritense.plugin.annotation.PluginActionProperty
@@ -25,12 +23,15 @@ import com.ritense.plugin.annotation.PluginEvent
 import com.ritense.plugin.annotation.PluginProperty
 import com.ritense.plugin.domain.EventType
 import com.ritense.processlink.domain.ActivityTypeWithEventName.SERVICE_TASK_START
+import com.ritense.valtimo.contract.json.LegacyJsonNodes
 import com.ritense.valtimoplugins.graphql.auth.AuthType
 import com.ritense.valtimoplugins.graphql.auth.GraphQLAuthentication
 import com.ritense.valtimoplugins.graphql.client.GraphQLClient
 import com.ritense.valueresolver.ValueResolverService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import tools.jackson.core.type.TypeReference
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 private val logger = KotlinLogging.logger {}
 
@@ -96,23 +97,50 @@ open class GraphQLPlugin(
         @PluginActionProperty resultProcessVariableName: String,
     ) {
         logger.info { "Executing GraphQL query at $graphqlUrl" }
-        val data = graphqlClient.executeGraphQlQuery(graphqlUrl, query, parseVariables(execution, variables), authentication())
+        val data =
+            graphqlClient.executeGraphQlQuery(
+                graphqlUrl,
+                query,
+                parseVariables(execution, variables),
+                authentication(),
+            )
         execution.setVariable(resultProcessVariableName, data)
     }
 
     /** Properties of other auth types are ignored, because Valtimo keeps stored secrets when the UI clears them. */
     private fun authentication() =
-        GraphQLAuthentication.of(authType, tokenUrl, tenantId, clientId, clientSecret, privateKey, certificate, resourceUri)
+        GraphQLAuthentication.of(
+            authType,
+            tokenUrl,
+            tenantId,
+            clientId,
+            clientSecret,
+            privateKey,
+            certificate,
+            resourceUri,
+        )
 
     private fun parseVariables(
         execution: DelegateExecution,
         variables: String?,
     ): Map<String, Any?> =
         if (!variables.isNullOrBlank()) {
-            val variableMap: Map<String, Any> = objectMapper.readValue(variables, object : TypeReference<Map<String, Any>>() {})
-            val requestedValues = variableMap.values.filterIsInstance<String>().filter { valueResolver.supportsValue(it) }
+            val variableMap: Map<String, Any> =
+                objectMapper.readValue(
+                    variables,
+                    object : TypeReference<Map<String, Any>>() {},
+                )
+            val requestedValues =
+                variableMap.values.filterIsInstance<String>().filter {
+                    valueResolver.supportsValue(
+                        it,
+                    )
+                }
             val resolvedValues = valueResolver.resolveValues(execution.processInstanceId, execution, requestedValues)
-            variableMap.mapValues { (_, value) -> if (value in resolvedValues) resolvedValues[value] else value }
+            // Process variables hold Jackson 2 nodes
+            variableMap.mapValues { (_, value) ->
+                if (value in resolvedValues) LegacyJsonNodes.toJackson3(resolvedValues[value]) else value
+            }
         } else {
             emptyMap()
         }

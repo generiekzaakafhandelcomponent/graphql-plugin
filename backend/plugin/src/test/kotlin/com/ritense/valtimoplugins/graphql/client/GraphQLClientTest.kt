@@ -51,7 +51,8 @@ internal class GraphQLClientTest {
 
     @Test
     fun `should execute query without authorization header when no credentials are given`() {
-        expectGraphQlRequest().andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
+        expectGraphQlRequest()
+            .andExpect(headerDoesNotExist(HttpHeaders.AUTHORIZATION))
             .andRespond(withSuccess(GRAPHQL_RESPONSE, MediaType.APPLICATION_JSON))
 
         val data = graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap())
@@ -63,12 +64,14 @@ internal class GraphQLClientTest {
     @Test
     fun `should retrieve access token with client credentials and send it as bearer token`() {
         val basicAuth = Base64.getEncoder().encodeToString("client-id:client-secret".toByteArray())
-        server.expect(once(), requestTo(TOKEN_URL))
+        server
+            .expect(once(), requestTo(TOKEN_URL))
             .andExpect(method(HttpMethod.POST))
             .andExpect(header(HttpHeaders.AUTHORIZATION, "Basic $basicAuth"))
             .andExpect(content().formDataContains(mapOf("grant_type" to "client_credentials")))
             .andRespond(withSuccess("""{"access_token": "token-1", "expires_in": 300}""", MediaType.APPLICATION_JSON))
-        expectGraphQlRequest().andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
+        expectGraphQlRequest()
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
             .andRespond(withSuccess(GRAPHQL_RESPONSE, MediaType.APPLICATION_JSON))
 
         graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap(), CREDENTIALS)
@@ -78,10 +81,12 @@ internal class GraphQLClientTest {
 
     @Test
     fun `should reuse cached access token until its lifespan has expired`() {
-        server.expect(once(), requestTo(TOKEN_URL))
+        server
+            .expect(once(), requestTo(TOKEN_URL))
             .andRespond(withSuccess("""{"access_token": "token-1", "expires_in": 300}""", MediaType.APPLICATION_JSON))
         repeat(2) {
-            expectGraphQlRequest().andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
+            expectGraphQlRequest()
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
                 .andRespond(withSuccess(GRAPHQL_RESPONSE, MediaType.APPLICATION_JSON))
         }
 
@@ -93,13 +98,17 @@ internal class GraphQLClientTest {
 
     @Test
     fun `should retrieve new access token when the cached one has expired`() {
-        server.expect(once(), requestTo(TOKEN_URL))
+        server
+            .expect(once(), requestTo(TOKEN_URL))
             .andRespond(withSuccess("""{"access_token": "token-1", "expires_in": 0}""", MediaType.APPLICATION_JSON))
-        expectGraphQlRequest().andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
+        expectGraphQlRequest()
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
             .andRespond(withSuccess(GRAPHQL_RESPONSE, MediaType.APPLICATION_JSON))
-        server.expect(once(), requestTo(TOKEN_URL))
+        server
+            .expect(once(), requestTo(TOKEN_URL))
             .andRespond(withSuccess("""{"access_token": "token-2", "expires_in": 300}""", MediaType.APPLICATION_JSON))
-        expectGraphQlRequest().andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-2"))
+        expectGraphQlRequest()
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-2"))
             .andRespond(withSuccess(GRAPHQL_RESPONSE, MediaType.APPLICATION_JSON))
 
         graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap(), CREDENTIALS)
@@ -110,19 +119,29 @@ internal class GraphQLClientTest {
 
     @Test
     fun `should fail when token response has no access token`() {
-        server.expect(once(), requestTo(TOKEN_URL))
+        server
+            .expect(once(), requestTo(TOKEN_URL))
             .andRespond(withSuccess("""{"token_type": "bearer"}""", MediaType.APPLICATION_JSON))
 
-        assertThrows<IllegalStateException> { graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap(), CREDENTIALS) }
+        assertThrows<IllegalStateException> {
+            graphqlClient.executeGraphQlQuery(
+                GRAPHQL_URL,
+                QUERY,
+                emptyMap(),
+                CREDENTIALS,
+            )
+        }
     }
 
     @Test
     fun `should retry exactly once with a new access token when the endpoint returns 401`() {
         expectTokenRequest("token-1")
-        expectGraphQlRequest().andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
+        expectGraphQlRequest()
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
             .andRespond(withStatus(HttpStatus.UNAUTHORIZED))
         expectTokenRequest("token-2")
-        expectGraphQlRequest().andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-2"))
+        expectGraphQlRequest()
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-2"))
             .andRespond(withSuccess(GRAPHQL_RESPONSE, MediaType.APPLICATION_JSON))
 
         val data = graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap(), CREDENTIALS)
@@ -138,7 +157,9 @@ internal class GraphQLClientTest {
         expectTokenRequest("token-2")
         expectGraphQlRequest().andRespond(withStatus(HttpStatus.UNAUTHORIZED))
 
-        assertThrows<HttpClientErrorException.Unauthorized> { graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap(), CREDENTIALS) }
+        assertThrows<HttpClientErrorException.Unauthorized> {
+            graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap(), CREDENTIALS)
+        }
         server.verify()
     }
 
@@ -146,16 +167,22 @@ internal class GraphQLClientTest {
     fun `should not retry 401 without authentication`() {
         expectGraphQlRequest().andRespond(withStatus(HttpStatus.UNAUTHORIZED))
 
-        assertThrows<HttpClientErrorException.Unauthorized> { graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap()) }
+        assertThrows<HttpClientErrorException.Unauthorized> {
+            graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, emptyMap())
+        }
         server.verify()
     }
 
     private fun expectTokenRequest(accessToken: String) =
-        server.expect(once(), requestTo(TOKEN_URL))
-            .andRespond(withSuccess("""{"access_token": "$accessToken", "expires_in": 300}""", MediaType.APPLICATION_JSON))
+        server
+            .expect(once(), requestTo(TOKEN_URL))
+            .andRespond(
+                withSuccess("""{"access_token": "$accessToken", "expires_in": 300}""", MediaType.APPLICATION_JSON),
+            )
 
     private fun expectGraphQlRequest() =
-        server.expect(once(), requestTo(GRAPHQL_URL))
+        server
+            .expect(once(), requestTo(GRAPHQL_URL))
             .andExpect(method(HttpMethod.POST))
 
     private companion object {

@@ -85,25 +85,36 @@ class AccessTokenProvider(
         val host = URI(tokenEndpoint).host
         logger.debug { "Requesting access token for auth type ${authentication.authType} from $host" }
 
-        val response = try {
-            withRetry(host) {
-                restClient.post()
-                    .uri(tokenEndpoint)
-                    .headers { if (authentication is ClientSecretAuthentication) it.setBasicAuth(authentication.clientId, authentication.clientSecret) }
-                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                    .body(tokenRequestForm(authentication, tokenEndpoint))
-                    .retrieve()
-                    .body(object : ParameterizedTypeReference<Map<String, Any>>() {})
+        val response =
+            try {
+                withRetry(host) {
+                    restClient
+                        .post()
+                        .uri(tokenEndpoint)
+                        .headers {
+                            if (authentication is ClientSecretAuthentication) {
+                                it.setBasicAuth(
+                                    authentication.clientId,
+                                    authentication.clientSecret,
+                                )
+                            }
+                        }.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .body(tokenRequestForm(authentication, tokenEndpoint))
+                        .retrieve()
+                        .body(object : ParameterizedTypeReference<Map<String, Any>>() {})
+                }
+            } catch (e: HttpClientErrorException) {
+                throw tokenErrorException(e, host)
             }
-        } catch (e: HttpClientErrorException) {
-            throw tokenErrorException(e, host)
-        }
 
-        val accessToken = response?.get("access_token") as? String
-            ?: throw TokenRequestException("No access_token in OAuth2 token response from $tokenEndpoint")
+        val accessToken =
+            response?.get("access_token") as? String
+                ?: throw TokenRequestException("No access_token in OAuth2 token response from $tokenEndpoint")
         if (authentication is EntraAuthentication) verifyApplicationToken(accessToken, authentication)
         val expiresAt = (response["expires_in"] as? Number)?.let { Instant.now().plusSeconds(it.toLong()) }
-        logger.debug { "Obtained access token for auth type ${authentication.authType} from $host, expires at $expiresAt" }
+        logger.debug {
+            "Obtained access token for auth type ${authentication.authType} from $host, expires at $expiresAt"
+        }
         return CachedToken(accessToken, expiresAt)
     }
 
@@ -146,7 +157,11 @@ class AccessTokenProvider(
                 return request()
             } catch (e: Exception) {
                 if (e !is HttpServerErrorException && e !is ResourceAccessException) throw e
-                if (attempt == MAX_ATTEMPTS) throw TokenRequestException("Token request to $host failed after $attempt attempts", e)
+                if (attempt ==
+                    MAX_ATTEMPTS
+                ) {
+                    throw TokenRequestException("Token request to $host failed after $attempt attempts", e)
+                }
                 logger.debug { "Token request to $host failed (attempt $attempt), retrying: ${e.message}" }
                 Thread.sleep(retryBackoff.toMillis() shl (attempt - 1))
                 attempt++
@@ -158,28 +173,40 @@ class AccessTokenProvider(
         e: HttpClientErrorException,
         host: String,
     ): TokenRequestException {
-        val body = runCatching { e.getResponseBodyAs(object : ParameterizedTypeReference<Map<String, Any>>() {}) }.getOrNull()
+        val body =
+            runCatching {
+                e.getResponseBodyAs(
+                    object : ParameterizedTypeReference<Map<String, Any>>() {},
+                )
+            }.getOrNull()
         val error = body?.get("error") as? String ?: "unknown_error"
         val aadsts = AADSTS_CODE.find(body?.get("error_description") as? String ?: "")?.value
-        return TokenRequestException("Token request to $host failed with HTTP ${e.statusCode.value()}: $error${aadsts?.let { " ($it)" } ?: ""}")
+        return TokenRequestException(
+            "Token request to $host failed with HTTP ${e.statusCode.value()}: $error${aadsts?.let { " ($it)" } ?: ""}",
+        )
     }
 
     private fun verifyApplicationToken(
         accessToken: String,
         authentication: EntraAuthentication,
     ) {
-        val claims = try {
-            JWTParser.parse(accessToken).jwtClaimsSet
-        } catch (e: ParseException) {
-            throw TokenRequestException("Access token from Entra ID is not a JWT")
-        }
+        val claims =
+            try {
+                JWTParser.parse(accessToken).jwtClaimsSet
+            } catch (e: ParseException) {
+                throw TokenRequestException("Access token from Entra ID is not a JWT")
+            }
         val tid = claims.getClaim("tid") as? String
         if (!authentication.tenantId.equals(tid, ignoreCase = true)) {
-            throw TokenRequestException("Access token tenant (tid=$tid) does not match the configured tenantId ${authentication.tenantId}")
+            throw TokenRequestException(
+                "Access token tenant (tid=$tid) does not match the configured tenantId ${authentication.tenantId}",
+            )
         }
         val idtyp = claims.getClaim("idtyp") as? String
         if (idtyp != "app") {
-            throw TokenRequestException("Access token is not an application token (idtyp=$idtyp); only application permissions are supported")
+            throw TokenRequestException(
+                "Access token is not an application token (idtyp=$idtyp); only application permissions are supported",
+            )
         }
     }
 

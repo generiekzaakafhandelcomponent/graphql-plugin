@@ -70,12 +70,18 @@ internal class GraphQLPluginTest {
         whenever(valueResolver.resolveValues(PROCESS_INSTANCE_ID, execution, listOf("pv:caseId")))
             .thenReturn(mapOf("pv:caseId" to "123"))
 
-        val variables = executeAndCaptureVariables(
-            """{"id": "pv:caseId", "url": "https://example.com", "limit": 10, "filter": {"name": "pv:caseId"}}""",
-        )
+        val variables =
+            executeAndCaptureVariables(
+                """{"id": "pv:caseId", "url": "https://example.com", "limit": 10, "filter": {"name": "pv:caseId"}}""",
+            )
 
         assertEquals(
-            mapOf("id" to "123", "url" to "https://example.com", "limit" to 10, "filter" to mapOf("name" to "pv:caseId")),
+            mapOf(
+                "id" to "123",
+                "url" to "https://example.com",
+                "limit" to 10,
+                "filter" to mapOf("name" to "pv:caseId"),
+            ),
             variables,
         )
     }
@@ -130,7 +136,9 @@ internal class GraphQLPluginTest {
     fun `should not pass OAuth2 client credentials when they are not configured`() {
         plugin.graphQlByInput(execution, QUERY, null, "result")
 
-        verify(graphqlClient).executeGraphQlQuery("http://graphql.example.com/graphql", QUERY, emptyMap(), NoAuthentication)
+        verify(
+            graphqlClient,
+        ).executeGraphQlQuery("http://graphql.example.com/graphql", QUERY, emptyMap(), NoAuthentication)
     }
 
     @Test
@@ -139,7 +147,9 @@ internal class GraphQLPluginTest {
 
         plugin.graphQlByInput(execution, QUERY, null, "result")
 
-        verify(graphqlClient).executeGraphQlQuery("http://graphql.example.com/graphql", QUERY, emptyMap(), NoAuthentication)
+        verify(
+            graphqlClient,
+        ).executeGraphQlQuery("http://graphql.example.com/graphql", QUERY, emptyMap(), NoAuthentication)
     }
 
     @Test
@@ -165,7 +175,14 @@ internal class GraphQLPluginTest {
         plugin.graphQlByInput(execution, QUERY, variables, "result")
 
         val captor = argumentCaptor<Map<String, Any?>>()
-        verify(graphqlClient).executeGraphQlQuery(eq("http://graphql.example.com/graphql"), eq(QUERY), captor.capture(), eq(NoAuthentication))
+        verify(
+            graphqlClient,
+        ).executeGraphQlQuery(
+            eq("http://graphql.example.com/graphql"),
+            eq(QUERY),
+            captor.capture(),
+            eq(NoAuthentication),
+        )
         return captor.firstValue
     }
 
