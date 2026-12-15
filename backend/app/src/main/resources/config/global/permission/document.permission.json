@@ -4,6 +4,8 @@
         "actions": [
             "view",
             "view_list",
+            "inspect",
+            "inspect_modify",
             "create",
             "modify",
             "delete",

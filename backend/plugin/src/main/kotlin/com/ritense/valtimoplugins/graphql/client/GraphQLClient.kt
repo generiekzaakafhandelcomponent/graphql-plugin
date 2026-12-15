@@ -24,6 +24,7 @@ import com.ritense.valtimoplugins.graphql.auth.OAuth2Authentication
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.graphql.client.HttpSyncGraphQlClient
 import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
@@ -64,6 +65,36 @@ class GraphQLClient(
             execute(cachedClient.withBearer(accessTokenProvider.getAccessToken(authentication)), query, variables)
         }
     }
+
+    /** POSTs [body] as JSON with a bearer token and returns the parsed JSON response (Map, List or scalar), or null when empty. */
+    fun post(
+        url: String,
+        body: Any?,
+        authentication: OAuth2Authentication,
+    ): Any? {
+        val accessToken = accessTokenProvider.getAccessToken(authentication)
+        return try {
+            sendPost(url, body, accessToken)
+        } catch (e: HttpClientErrorException.Unauthorized) {
+            logger.debug { "REST endpoint returned 401, retrying once with a new access token" }
+            accessTokenProvider.invalidate(authentication, accessToken)
+            sendPost(url, body, accessTokenProvider.getAccessToken(authentication))
+        }
+    }
+
+    private fun sendPost(
+        url: String,
+        body: Any?,
+        accessToken: String,
+    ): Any? =
+        restClient.post()
+            .uri(url)
+            .headers { it.setBearerAuth(accessToken) }
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON)
+            .body(body ?: emptyMap<String, Any>())
+            .retrieve()
+            .body(Any::class.java)
 
     private fun HttpSyncGraphQlClient.withBearer(accessToken: String) =
         mutate().header(HttpHeaders.AUTHORIZATION, "Bearer $accessToken").build()

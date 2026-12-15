@@ -105,7 +105,7 @@ export class GraphQLPluginConfigurationComponent implements PluginConfigurationC
 
   private handleValid(formValue: GraphQLPluginConfig): void {
     const relevant = this.relevantConfiguration(formValue);
-    const required = Object.keys(relevant).filter(key => key !== "tokenUrl");
+    const required = Object.keys(relevant).filter(key => key !== "tokenUrl" && key !== "restBaseUrl");
     const valid =
       !!formValue.configurationTitle &&
       required.every(key => !!relevant[key as keyof GraphQLPluginConfig]) &&
@@ -124,17 +124,17 @@ export class GraphQLPluginConfigurationComponent implements PluginConfigurationC
     return errors;
   }
 
-  /** The properties of the selected auth type; required unless noted. Properties of other types are left out. */
+  /** The properties of the selected auth type; required unless noted (restBaseUrl is optional, only rest-post uses it). Properties of other types are left out. */
   private relevantConfiguration(formValue: GraphQLPluginConfig): Partial<GraphQLPluginConfig> {
-    const {graphqlUrl, authType, tokenUrl, tenantId, clientId, clientSecret, privateKey, certificate, resourceUri} = formValue;
+    const {graphqlUrl, authType, tokenUrl, tenantId, clientId, clientSecret, privateKey, certificate, resourceUri, restBaseUrl} = formValue;
     switch (authType) {
       case "CLIENT_SECRET":
         // tokenUrl is optional: set for other identity providers, empty for Entra ID
         return tokenUrl
-          ? {graphqlUrl, authType, tokenUrl, clientId, clientSecret}
-          : {graphqlUrl, authType, tokenUrl, tenantId, clientId, clientSecret, resourceUri};
+          ? {graphqlUrl, authType, tokenUrl, clientId, clientSecret, restBaseUrl}
+          : {graphqlUrl, authType, tokenUrl, tenantId, clientId, clientSecret, resourceUri, restBaseUrl};
       case "PRIVATE_KEY_JWT":
-        return {graphqlUrl, authType, tenantId, clientId, privateKey, certificate, resourceUri};
+        return {graphqlUrl, authType, tenantId, clientId, privateKey, certificate, resourceUri, restBaseUrl};
       default:
         return {graphqlUrl, authType: "NONE"};
     }
