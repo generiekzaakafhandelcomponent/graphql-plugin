@@ -43,6 +43,16 @@ jobs:
       id-token: write
       actions: read
     steps:
+      - name: Test Anthropic key
+        env:
+          KEY: ${{ secrets.PLUGIN_ANTHROPIC_API_KEY }}
+        run: |
+          curl -s https://api.anthropic.com/v1/messages \
+            -H "x-api-key: $KEY" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "content-type: application/json" \
+            -d '{"model":"claude-sonnet-5-5","max_tokens":10,"messages":[{"role":"user","content":"hi"}]}'
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
