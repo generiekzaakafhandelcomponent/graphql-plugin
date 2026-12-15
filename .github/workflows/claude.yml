@@ -52,6 +52,11 @@ jobs:
             -H "anthropic-version: 2023-06-01" \
             -H "content-type: application/json" \
             -d '{"model":"claude-sonnet-5-5","max_tokens":10,"messages":[{"role":"user","content":"hi"}]}'
+      - name: Test Claude Code CLI directly
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.PLUGIN_ANTHROPIC_API_KEY }}
+        run: |
+          ~/.local/bin/claude -p "hi" --model claude-sonnet-5-5 --max-turns 1 --output-format json
 
       - name: Checkout repository
         uses: actions/checkout@v6
