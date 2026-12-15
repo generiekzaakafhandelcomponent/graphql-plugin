@@ -11,7 +11,7 @@
         "pluginConfigurationId": "4ac9a49f-4aeb-4f91-86d9-853fd95a1b33",
         "pluginActionDefinitionKey": "graphql-by-input",
         "actionProperties": {
-            "query": "{\n  operatie_gebeurtenis(first: 5) {\n    items { GebeurtenisId MijlpaalId Datum Fiattering_Datum BronEntiteit BronId CasusId VormId Aangemaakt }\n  }\n}",
+            "query": "{\n  operatie_gebeurtenis(first: 5) {\n    items { GebeurtenisId MijlpaalId Datum Bron_Schema Bron_Tabel Bron_Id CasusId VormId Aangemaakt }\n  }\n}",
             "resultProcessVariableName": "resultaat"
         },
         "referenceType": "FIXED",

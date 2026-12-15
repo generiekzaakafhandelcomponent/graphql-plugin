@@ -165,6 +165,19 @@
       {{ 'certificateExpiry' | pluginTranslate: pluginId | async }}: <code>{{ expiry | date: 'yyyy-MM-dd HH:mm' }}</code>
     </p>
   </ng-container>
+  <ng-container *ngIf="obs.formValue?.authType === 'CLIENT_SECRET' || obs.formValue?.authType === 'PRIVATE_KEY_JWT'">
+    <v-input
+      name="restBaseUrl"
+      [title]="'restBaseUrl' | pluginTranslate: pluginId | async"
+      [tooltip]="'restBaseUrlTooltip' | pluginTranslate: pluginId | async"
+      [margin]="true"
+      [disabled]="obs.disabled"
+      [defaultValue]="obs.prefill?.restBaseUrl"
+      [required]="false"
+      [fullWidth]="true"
+    >
+    </v-input>
+  </ng-container>
 </v-form>
 
 <ng-template #fieldError let-field="field">

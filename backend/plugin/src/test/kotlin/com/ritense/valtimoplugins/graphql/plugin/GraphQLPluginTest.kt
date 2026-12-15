@@ -161,6 +161,74 @@ internal class GraphQLPluginTest {
         assertEquals("privateKey", e.property)
     }
 
+    @Test
+    fun `rest-post should resolve nested placeholders and post to the path under the base url`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com/"
+        whenever(valueResolver.supportsValue(any())).thenAnswer { (it.arguments[0] as String).startsWith("pv:") }
+        whenever(valueResolver.resolveValues(PROCESS_INSTANCE_ID, execution, listOf("pv:caseId", "pv:tag")))
+            .thenReturn(mapOf("pv:caseId" to "123", "pv:tag" to "urgent"))
+        whenever(graphqlClient.post(any(), any(), any())).thenReturn(mapOf("ok" to true))
+
+        plugin.restPost(
+            execution,
+            "/cases",
+            """{"case": {"id": "pv:caseId", "tags": ["pv:tag", "fixed"], "count": 2}, "ref": "pv:caseId"}""",
+            "result",
+        )
+
+        verify(graphqlClient).post(
+            "https://api.example.com/cases",
+            mapOf("case" to mapOf("id" to "123", "tags" to listOf("urgent", "fixed"), "count" to 2), "ref" to "123"),
+            OAUTH2,
+        )
+        verify(execution).setVariable("result", mapOf("ok" to true))
+    }
+
+    @Test
+    fun `rest-post should post null body when body is blank`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+
+        plugin.restPost(execution, "cases", " ", "result")
+
+        verify(graphqlClient).post("https://api.example.com/cases", null, OAUTH2)
+    }
+
+    @Test
+    fun `rest-post should fail without OAuth2 authentication`() {
+        plugin.restBaseUrl = "https://api.example.com"
+
+        val e = assertThrows<InvalidPluginPropertyException> { plugin.restPost(execution, "/cases", null, "result") }
+
+        assertEquals("authType", e.property)
+        verify(graphqlClient, never()).post(any(), any(), any())
+    }
+
+    @Test
+    fun `rest-post should fail without base url`() {
+        configureOAuth2()
+
+        val e = assertThrows<InvalidPluginPropertyException> { plugin.restPost(execution, "/cases", null, "result") }
+
+        assertEquals("restBaseUrl", e.property)
+    }
+
+    @Test
+    fun `rest-post should refuse an absolute url as path so the token stays on the base url host`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+
+        assertThrows<IllegalArgumentException> { plugin.restPost(execution, "https://evil.example.com/x", null, "result") }
+        verify(graphqlClient, never()).post(any(), any(), any())
+    }
+
+    private fun configureOAuth2() {
+        plugin.tokenUrl = OAUTH2.tokenUrl
+        plugin.clientId = OAUTH2.clientId
+        plugin.clientSecret = OAUTH2.clientSecret
+    }
+
     private fun executeAndCaptureVariables(variables: String?): Map<String, Any?> {
         plugin.graphQlByInput(execution, QUERY, variables, "result")
 
@@ -172,5 +240,6 @@ internal class GraphQLPluginTest {
     companion object {
         private const val PROCESS_INSTANCE_ID = "process-instance-id"
         private const val QUERY = "query { cases { id } }"
+        private val OAUTH2 = ClientSecretAuthentication("http://auth.example.com/token", "client-id", "client-secret")
     }
 }

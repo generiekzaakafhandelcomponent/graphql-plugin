@@ -41,9 +41,10 @@ internal object TestKeys {
         tid: String? = TENANT_ID,
         idtyp: String? = "app",
         roles: List<String>? = listOf("Records.Read.All"),
+        scp: String? = null,
     ): String =
         PlainJWT(
-            JWTClaimsSet.Builder().claim("tid", tid).claim("idtyp", idtyp).claim("roles", roles).build(),
+            JWTClaimsSet.Builder().claim("tid", tid).claim("idtyp", idtyp).claim("roles", roles).claim("scp", scp).build(),
         ).serialize()
 
     private fun resource(name: String) = TestKeys::class.java.getResource("/auth/$name")!!.readText()

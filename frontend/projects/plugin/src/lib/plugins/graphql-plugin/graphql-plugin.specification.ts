@@ -18,6 +18,7 @@ import {PluginSpecification} from "@valtimo/plugin";
 import {GraphQLPluginConfigurationComponent} from "./components/graphql-plugin-configuration/graphql-plugin-configuration.component";
 import {GRAPHQL_PLUGIN_LOGO_BASE64} from "./assets";
 import {GraphQlByInputActionConfigurationComponent} from "./components/graphql-by-input-action-configuration/graphql-by-input-action-configuration.component";
+import {RestPostActionConfigurationComponent} from "./components/rest-post-action-configuration/rest-post-action-configuration.component";
 
 const graphqlPluginSpecification: PluginSpecification = {
   pluginId: "graphql-plugin",
@@ -25,6 +26,7 @@ const graphqlPluginSpecification: PluginSpecification = {
   pluginLogoBase64: GRAPHQL_PLUGIN_LOGO_BASE64,
   functionConfigurationComponents: {
     "graphql-by-input": GraphQlByInputActionConfigurationComponent,
+    "rest-post": RestPostActionConfigurationComponent,
   },
   pluginTranslations: {
     nl: {
@@ -57,6 +59,11 @@ const graphqlPluginSpecification: PluginSpecification = {
       query: "GraphQL query",
       variables: "Variabelen (JSON)",
       resultProcessVariableName: "Resultaat procesvariabele",
+      restBaseUrl: "REST basis-URL",
+      restBaseUrlTooltip: "Optioneel, alleen voor de actie REST POST. Het access token wordt alleen naar deze host gestuurd; de actie voegt er een pad aan toe.",
+      "rest-post": "REST POST",
+      path: "Pad (relatief aan de REST basis-URL)",
+      body: "Body (JSON, waarden mogen value resolvers zijn zoals pv:naam of doc:/pad)",
     },
     en: {
       title: "GraphQL Plugin",
@@ -88,6 +95,11 @@ const graphqlPluginSpecification: PluginSpecification = {
       query: "GraphQL query",
       variables: "Variables (JSON)",
       resultProcessVariableName: "Result process variable",
+      restBaseUrl: "REST base URL",
+      restBaseUrlTooltip: "Optional, only for the REST POST action. The access token is only sent to this host; the action appends a path.",
+      "rest-post": "REST POST",
+      path: "Path (relative to the REST base URL)",
+      body: "Body (JSON, values may be value resolvers such as pv:name or doc:/path)",
     },
   },
 };

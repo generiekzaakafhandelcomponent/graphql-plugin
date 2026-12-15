@@ -87,7 +87,7 @@ jobs:
           track_progress: true
           claude_args: |
             --max-turns 20
-            --model claude-sonnet-4-6
+            --model claude-sonnet-5-5
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}

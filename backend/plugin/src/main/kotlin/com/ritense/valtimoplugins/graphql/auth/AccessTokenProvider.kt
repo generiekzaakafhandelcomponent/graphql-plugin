@@ -177,9 +177,13 @@ class AccessTokenProvider(
         if (!authentication.tenantId.equals(tid, ignoreCase = true)) {
             throw TokenRequestException("Access token tenant (tid=$tid) does not match the configured tenantId ${authentication.tenantId}")
         }
+        // idtyp is optional for custom APIs (only Graph adds it by default), so a missing idtyp is fine; scp only appears in user tokens.
         val idtyp = claims.getClaim("idtyp") as? String
-        if (idtyp != "app") {
-            throw TokenRequestException("Access token is not an application token (idtyp=$idtyp); only application permissions are supported")
+        val scp = claims.getClaim("scp")
+        if ((idtyp != null && idtyp != "app") || scp != null) {
+            throw TokenRequestException(
+                "Access token is not an application token (idtyp=$idtyp, scp ${if (scp != null) "present" else "absent"}); only application permissions are supported",
+            )
         }
     }
 
