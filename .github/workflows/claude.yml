@@ -85,6 +85,7 @@ jobs:
           anthropic_api_key: ${{ secrets.PLUGIN_ANTHROPIC_API_KEY }}
           path_to_claude_code_executable: ${{ env.CLAUDE_PATH }}
           track_progress: true
+          show_full_output: true
           claude_args: |
             --max-turns 20
             --model claude-sonnet-5-5

@@ -36,6 +36,7 @@ export class RestPostActionConfigurationComponent implements FunctionConfigurati
   readonly bodyModel$ = new BehaviorSubject<EditorModel>({value: "", language: "json"});
   readonly path$ = new BehaviorSubject<string>("");
   readonly resultProcessVariableName$ = new BehaviorSubject<string>("");
+  readonly handledStatusCodes$ = new BehaviorSubject<string>("");
 
   private readonly body$ = new BehaviorSubject<string>("");
   private readonly valid$ = new BehaviorSubject<boolean>(false);
@@ -48,20 +49,22 @@ export class RestPostActionConfigurationComponent implements FunctionConfigurati
         this.path$.next(config.path ?? "");
         this.body$.next(config.body ?? "");
         this.resultProcessVariableName$.next(config.resultProcessVariableName ?? "");
+        this.handledStatusCodes$.next(config.handledStatusCodes ?? "");
         this.bodyModel$.next({value: config.body ?? "", language: "json"});
       }
       this.emitValid();
     });
 
     this.saveSubscription = this.save$?.subscribe(() => {
-      combineLatest([this.path$, this.body$, this.resultProcessVariableName$, this.valid$])
+      combineLatest([this.path$, this.body$, this.resultProcessVariableName$, this.handledStatusCodes$, this.valid$])
         .pipe(take(1))
-        .subscribe(([path, body, resultProcessVariableName, valid]) => {
+        .subscribe(([path, body, resultProcessVariableName, handledStatusCodes, valid]) => {
           if (valid) {
             this.configuration.emit({
               path,
               body: body || undefined,
               resultProcessVariableName,
+              handledStatusCodes: handledStatusCodes.trim() || undefined,
             });
           }
         });
@@ -87,8 +90,17 @@ export class RestPostActionConfigurationComponent implements FunctionConfigurati
     this.emitValid();
   }
 
+  onHandledStatusCodesChange(value: string): void {
+    this.handledStatusCodes$.next(value);
+    this.emitValid();
+  }
+
   private emitValid(): void {
-    const valid = !!(this.path$.value?.trim() && this.resultProcessVariableName$.value?.trim());
+    const valid = !!(
+      this.path$.value?.trim() &&
+      this.resultProcessVariableName$.value?.trim() &&
+      /^\s*(\d{3}\s*(,\s*\d{3}\s*)*)?$/.test(this.handledStatusCodes$.value ?? "")
+    );
     this.valid$.next(valid);
     this.valid.emit(valid);
   }

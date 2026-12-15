@@ -45,7 +45,7 @@ jobs:
           path_to_claude_code_executable: ${{ env.CLAUDE_PATH }}
           claude_args: |
             --max-turns 15
-            --model claude-sonnet-4-6
+            --model claude-sonnet-5-5
           prompt: |
             Run the /update-valtimo command.
 

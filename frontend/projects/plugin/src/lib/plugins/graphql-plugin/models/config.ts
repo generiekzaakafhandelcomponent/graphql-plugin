@@ -41,6 +41,7 @@ interface RestPostActionConfig {
   path: string;
   body?: string;
   resultProcessVariableName: string;
+  handledStatusCodes?: string;
 }
 
 export {AuthType, GraphQLPluginConfig, GraphQlByInputActionConfig, RestPostActionConfig};

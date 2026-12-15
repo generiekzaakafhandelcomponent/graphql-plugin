@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -34,6 +35,10 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
 
 internal class GraphQLPluginTest {
     private lateinit var graphqlClient: GraphQLClient
@@ -183,6 +188,55 @@ internal class GraphQLPluginTest {
             OAUTH2,
         )
         verify(execution).setVariable("result", mapOf("ok" to true))
+    }
+
+    @Test
+    fun `rest-post should store status and parsed body of a handled error status`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+        whenever(graphqlClient.post(any(), anyOrNull(), any())).thenThrow(
+            HttpClientErrorException.create(HttpStatus.UNPROCESSABLE_ENTITY, "", HttpHeaders.EMPTY, """{"error": "invalid"}""".toByteArray(), null),
+        )
+
+        plugin.restPost(execution, "/cases", null, "result", " 409, 422 ")
+
+        verify(execution).setVariable("result", mapOf("status" to 422, "body" to mapOf("error" to "invalid")))
+    }
+
+    @Test
+    fun `rest-post should store a non-json error body as text`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+        whenever(graphqlClient.post(any(), anyOrNull(), any())).thenThrow(
+            HttpServerErrorException.create(HttpStatus.SERVICE_UNAVAILABLE, "", HttpHeaders.EMPTY, "down".toByteArray(), null),
+        )
+
+        plugin.restPost(execution, "/cases", null, "result", "503")
+
+        verify(execution).setVariable("result", mapOf("status" to 503, "body" to "down"))
+    }
+
+    @Test
+    fun `rest-post should rethrow an error status that is not handled`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+        whenever(graphqlClient.post(any(), anyOrNull(), any())).thenThrow(HttpClientErrorException(HttpStatus.BAD_REQUEST))
+
+        val e = assertThrows<HttpClientErrorException> { plugin.restPost(execution, "/cases", null, "result", "422") }
+
+        assertEquals(HttpStatus.BAD_REQUEST, e.statusCode)
+        verify(execution, never()).setVariable(any(), any())
+    }
+
+    @Test
+    fun `rest-post should refuse invalid handled status codes before posting`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+
+        val e = assertThrows<IllegalArgumentException> { plugin.restPost(execution, "/cases", null, "result", "422,abc") }
+
+        assertEquals("handledStatusCodes must be comma-separated HTTP error codes (400-599), got 'abc'", e.message)
+        verify(graphqlClient, never()).post(any(), any(), any())
     }
 
     @Test

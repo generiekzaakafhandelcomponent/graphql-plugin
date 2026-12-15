@@ -64,6 +64,8 @@ const graphqlPluginSpecification: PluginSpecification = {
       "rest-post": "REST POST",
       path: "Pad (relatief aan de REST basis-URL)",
       body: "Body (JSON, waarden mogen value resolvers zijn zoals pv:naam of doc:/pad)",
+      handledStatusCodes: "Afgehandelde HTTP-foutcodes",
+      handledStatusCodesTooltip: "Optioneel, kommagescheiden, bijv. 422,409. Bij deze statussen faalt de taak niet, maar krijgt de resultaat procesvariabele {status, body}, zodat een gateway erop kan routeren. Andere foutcodes laten de taak falen.",
     },
     en: {
       title: "GraphQL Plugin",
@@ -100,6 +102,8 @@ const graphqlPluginSpecification: PluginSpecification = {
       "rest-post": "REST POST",
       path: "Path (relative to the REST base URL)",
       body: "Body (JSON, values may be value resolvers such as pv:name or doc:/path)",
+      handledStatusCodes: "Handled HTTP error codes",
+      handledStatusCodesTooltip: "Optional, comma-separated, e.g. 422,409. For these statuses the task does not fail; the result process variable gets {status, body} so a gateway can route on it. Other error codes fail the task.",
     },
   },
 };

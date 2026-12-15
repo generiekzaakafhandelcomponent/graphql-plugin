@@ -2,6 +2,14 @@
 
 Overzicht van wijzigingen per versie van de GraphQL plugin.
 
+## 1.5.0
+
+Nieuw:
+
+- Actie `rest-post`: optionele eigenschap `handledStatusCodes` (kommagescheiden, bijv. `422,409`). Bij deze
+  HTTP-foutcodes faalt de service task niet; de resultaat procesvariabele krijgt `{status, body}` zodat een gateway
+  erop kan routeren. Andere foutcodes laten de taak falen zoals voorheen. Bestaande process links werken ongewijzigd.
+
 ## 1.4.0
 
 Nieuw:

@@ -33,6 +33,7 @@ import com.ritense.valtimoplugins.graphql.client.GraphQLClient
 import com.ritense.valueresolver.ValueResolverService
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import org.springframework.web.client.HttpStatusCodeException
 
 private val logger = KotlinLogging.logger {}
 
@@ -117,7 +118,9 @@ open class GraphQLPlugin(
         @PluginActionProperty path: String,
         @PluginActionProperty body: String?,
         @PluginActionProperty resultProcessVariableName: String,
+        @PluginActionProperty handledStatusCodes: String? = null,
     ) {
+        val handled = parseStatusCodes(handledStatusCodes)
         val authentication = authentication() as? OAuth2Authentication
             ?: throw InvalidPluginPropertyException("authType", "rest-post requires CLIENT_SECRET or PRIVATE_KEY_JWT")
         val baseUrl = restBaseUrl?.takeIf { it.isNotBlank() }?.trimEnd('/')
@@ -125,8 +128,25 @@ open class GraphQLPlugin(
         require(!path.contains("://")) { "path must be relative to restBaseUrl, got $path" }
         val url = "$baseUrl/${path.trimStart('/')}"
         logger.info { "Executing REST POST at $url" }
-        execution.setVariable(resultProcessVariableName, graphqlClient.post(url, resolveBody(execution, body), authentication))
+        val result = try {
+            graphqlClient.post(url, resolveBody(execution, body), authentication)
+        } catch (e: HttpStatusCodeException) {
+            if (e.statusCode.value() !in handled) throw e
+            // Stored instead of thrown: a BpmnError from this start listener would not reach a boundary event.
+            logger.info { "REST POST at $url returned handled status ${e.statusCode.value()}" }
+            mapOf("status" to e.statusCode.value(), "body" to parseErrorBody(e.responseBodyAsString))
+        }
+        execution.setVariable(resultProcessVariableName, result)
     }
+
+    private fun parseStatusCodes(value: String?): Set<Int> =
+        value.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.map {
+            it.toIntOrNull()?.takeIf { code -> code in 400..599 }
+                ?: throw IllegalArgumentException("handledStatusCodes must be comma-separated HTTP error codes (400-599), got '$it'")
+        }.toSet()
+
+    private fun parseErrorBody(body: String): Any? =
+        if (body.isBlank()) null else runCatching { objectMapper.readValue(body, Any::class.java) }.getOrDefault(body)
 
     /** Properties of other auth types are ignored, because Valtimo keeps stored secrets when the UI clears them. */
     private fun authentication() =
