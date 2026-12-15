@@ -151,13 +151,36 @@ variable. When the response contains GraphQL errors, the service task fails with
 Key: `rest-post`. POSTs a JSON body to `{restBaseUrl}/{path}` with the access token of the configured `CLIENT_SECRET` or
 `PRIVATE_KEY_JWT` authentication as bearer token, and stores the parsed JSON response in a process variable (`null` when
 the response is empty). On HTTP 401 the token is renewed and the request retried once; any other error status fails the
-service task. With `authType` `NONE` or without `restBaseUrl` the action fails.
+service task, unless it is listed in `handledStatusCodes`. With `authType` `NONE` or without `restBaseUrl` the action fails.
 
 | Parameter                 | Type   | Required | Description                                                                                                  |
 |---------------------------|--------|----------|--------------------------------------------------------------------------------------------------------------|
 | path                      | string | Yes      | Path relative to `restBaseUrl`, e.g. `/api/v1/cases`. An absolute URL is refused                             |
 | body                      | string | No       | JSON body. String values with a value resolver prefix (e.g. `pv:caseId`) are resolved at any depth, also in arrays |
 | resultProcessVariableName | string | Yes      | Name of the process variable where the response is stored                                                    |
+| handledStatusCodes        | string | No       | Comma-separated HTTP error codes (400-599), e.g. `422,409`, that do not fail the task. See below            |
+
+#### Handling HTTP error codes in the process
+
+For a status listed in `handledStatusCodes` the task completes and the result variable holds
+`{"status": <code>, "body": <response body>}`. The body is parsed as JSON when possible, otherwise kept as text
+(`null` when empty). Route on it with an exclusive gateway after the task, e.g. `${result.status == 422}`; this
+assumes the success response is a JSON object, which then simply has no `status` (unless the API itself returns one).
+
+The action does not throw a `BpmnError`: plugin actions run in the service task's start listener, and Operaton does
+not route a `BpmnError` from a listener to an error boundary event. For BPMN error semantics, wrap the task in an
+embedded subprocess, let the gateway branch end in an Error End Event with the wanted error code, and put the error
+boundary event on the subprocess.
+
+```mermaid
+flowchart LR
+    subgraph sub[Embedded subprocess]
+        A[REST POST<br/>handledStatusCodes = 422] --> G{result.status == 422?}
+        G -- no --> E1((End))
+        G -- yes --> E2((Error End<br/>VALIDATION_FAILED))
+    end
+    sub -. error boundary VALIDATION_FAILED .-> H[Handle validation error]
+```
 
 ## Usage
 

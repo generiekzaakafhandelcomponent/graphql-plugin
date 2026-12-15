@@ -38,6 +38,18 @@
     (valueChange)="onResultVariableChange($event)"
   ></v-input>
 
+  <v-input
+    name="handledStatusCodes"
+    [title]="'handledStatusCodes' | pluginTranslate: pluginId | async"
+    [tooltip]="'handledStatusCodesTooltip' | pluginTranslate: pluginId | async"
+    [margin]="true"
+    [disabled]="obs.disabled"
+    [defaultValue]="handledStatusCodes$ | async"
+    [widthPx]="350"
+    placeholder="422,409"
+    (valueChange)="onHandledStatusCodesChange($event)"
+  ></v-input>
+
   <p class="v-label">{{ 'body' | pluginTranslate: pluginId | async }}</p>
   <valtimo-editor
     [model]="bodyModel$ | async"
