@@ -188,6 +188,23 @@ internal class AccessTokenProviderTest {
     }
 
     @Test
+    fun `should accept application token without idtyp claim, as issued for custom APIs`() {
+        val token = TestKeys.accessToken(idtyp = null)
+        server.enqueue(tokenResponse(token))
+
+        assertEquals(token, provider.getAccessToken(privateKeyJwt))
+    }
+
+    @Test
+    fun `should reject token with scp claim, which only user tokens have`() {
+        server.enqueue(tokenResponse(TestKeys.accessToken(idtyp = null, scp = "Records.Read")))
+
+        val e = assertThrows<TokenRequestException> { provider.getAccessToken(privateKeyJwt) }
+
+        assertTrue(e.message!!.contains("scp present"))
+    }
+
+    @Test
     fun `should map invalid_client to an error with the AADSTS code and without secrets`() {
         server.enqueue(
             MockResponse().setResponseCode(401).setHeader("Content-Type", "application/json").setBody(

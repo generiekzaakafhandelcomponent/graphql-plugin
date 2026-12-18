@@ -173,6 +173,76 @@ internal class GraphQLClientTest {
         server.verify()
     }
 
+    @Test
+    fun `should name error path, extensions and null variables when the endpoint returns errors`() {
+        expectGraphQlRequest().andRespond(
+            withSuccess(
+                """{"errors": [{"message": "Cannot accept null for non-nullable input.", "path": ["createCase"], "extensions": {"code": "BAD_USER_INPUT"}}]}""",
+                MediaType.APPLICATION_JSON,
+            ),
+        )
+        val variables = mapOf("id" to 1, "input" to mapOf("name" to null, "tags" to listOf("a", null)), "zaak" to null)
+
+        val e = assertThrows<IllegalStateException> { graphqlClient.executeGraphQlQuery(GRAPHQL_URL, QUERY, variables) }
+
+        assertEquals(
+            "GraphQL errors: Cannot accept null for non-nullable input. (path: createCase) " +
+                "(extensions: {code=BAD_USER_INPUT})" +
+                ". Variables that are null: input.name, input.tags[1], zaak",
+            e.message,
+        )
+    }
+
+    @Test
+    fun `post should send json body with bearer token and return parsed response`() {
+        expectTokenRequest("token-1")
+        server
+            .expect(once(), requestTo(REST_URL))
+            .andExpect(method(HttpMethod.POST))
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(content().json("""{"case": {"id": "123"}}""", true))
+            .andRespond(withSuccess("""{"id": 7}""", MediaType.APPLICATION_JSON))
+
+        val result = graphqlClient.post(REST_URL, mapOf("case" to mapOf("id" to "123")), CREDENTIALS)
+
+        assertEquals(mapOf("id" to 7), result)
+        server.verify()
+    }
+
+    @Test
+    fun `post should retry exactly once with a new access token when the endpoint returns 401`() {
+        expectTokenRequest("token-1")
+        server
+            .expect(once(), requestTo(REST_URL))
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-1"))
+            .andRespond(withStatus(HttpStatus.UNAUTHORIZED))
+        expectTokenRequest("token-2")
+        server
+            .expect(once(), requestTo(REST_URL))
+            .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer token-2"))
+            .andRespond(withStatus(HttpStatus.CREATED))
+
+        val result = graphqlClient.post(REST_URL, null, CREDENTIALS)
+
+        assertEquals(null, result)
+        server.verify()
+    }
+
+    @Test
+    fun `post should throw on other error responses`() {
+        expectTokenRequest("token-1")
+        server.expect(once(), requestTo(REST_URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST))
+
+        assertThrows<HttpClientErrorException.BadRequest> {
+            graphqlClient.post(
+                REST_URL,
+                emptyMap<String, Any>(),
+                CREDENTIALS,
+            )
+        }
+    }
+
     private fun expectTokenRequest(accessToken: String) =
         server
             .expect(once(), requestTo(TOKEN_URL))
@@ -187,6 +257,7 @@ internal class GraphQLClientTest {
 
     private companion object {
         const val GRAPHQL_URL = "http://graphql.example.com/graphql"
+        const val REST_URL = "http://api.example.com/cases"
         const val TOKEN_URL = "http://auth.example.com/token"
         const val QUERY = "query { cases { id } }"
         const val GRAPHQL_RESPONSE = """{"data": {"cases": [{"id": 1}]}}"""

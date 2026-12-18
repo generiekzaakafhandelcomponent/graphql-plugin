@@ -28,6 +28,7 @@ interface GraphQLPluginConfig extends PluginConfigurationData {
   privateKey?: string;
   certificate?: string;
   resourceUri?: string;
+  restBaseUrl?: string;
 }
 
 interface GraphQlByInputActionConfig {
@@ -36,4 +37,11 @@ interface GraphQlByInputActionConfig {
   resultProcessVariableName: string;
 }
 
-export {AuthType, GraphQLPluginConfig, GraphQlByInputActionConfig};
+interface RestPostActionConfig {
+  path: string;
+  body?: string;
+  resultProcessVariableName: string;
+  handledStatusCodes?: string;
+}
+
+export {AuthType, GraphQLPluginConfig, GraphQlByInputActionConfig, RestPostActionConfig};

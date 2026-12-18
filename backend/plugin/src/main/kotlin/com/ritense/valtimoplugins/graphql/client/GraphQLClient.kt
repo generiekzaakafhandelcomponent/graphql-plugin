@@ -24,6 +24,7 @@ import com.ritense.valtimoplugins.graphql.auth.OAuth2Authentication
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.graphql.client.HttpSyncGraphQlClient
 import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
@@ -67,6 +68,37 @@ class GraphQLClient(
         }
     }
 
+    /** POSTs [body] as JSON with a bearer token and returns the parsed JSON response (Map, List or scalar), or null when empty. */
+    fun post(
+        url: String,
+        body: Any?,
+        authentication: OAuth2Authentication,
+    ): Any? {
+        val accessToken = accessTokenProvider.getAccessToken(authentication)
+        return try {
+            sendPost(url, body, accessToken)
+        } catch (e: HttpClientErrorException.Unauthorized) {
+            logger.debug { "REST endpoint returned 401, retrying once with a new access token" }
+            accessTokenProvider.invalidate(authentication, accessToken)
+            sendPost(url, body, accessTokenProvider.getAccessToken(authentication))
+        }
+    }
+
+    private fun sendPost(
+        url: String,
+        body: Any?,
+        accessToken: String,
+    ): Any? =
+        restClient
+            .post()
+            .uri(url)
+            .headers { it.setBearerAuth(accessToken) }
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON)
+            .body(body ?: emptyMap<String, Any>())
+            .retrieve()
+            .body(Any::class.java)
+
     private fun HttpSyncGraphQlClient.withBearer(accessToken: String) =
         mutate().header(HttpHeaders.AUTHORIZATION, "Bearer $accessToken").build()
 
@@ -82,9 +114,35 @@ class GraphQLClient(
                 .executeSync()
 
         if (response.errors.isNotEmpty()) {
-            throw IllegalStateException("GraphQL errors: ${response.errors.joinToString { it.message.orEmpty() }}")
+            val errors =
+                response.errors.joinToString("; ") { error ->
+                    buildString {
+                        append(error.message)
+                        if (error.path.isNotEmpty()) append(" (path: ${error.path})")
+                        if (error.extensions.isNotEmpty()) append(" (extensions: ${error.extensions})")
+                    }
+                }
+            // Servers often omit the field name for input errors; name null variables (names only, no values).
+            val nullVariables = nullPaths(variables)
+            val nullHint =
+                if (nullVariables.isEmpty()) "" else ". Variables that are null: ${nullVariables.joinToString()}"
+            throw IllegalStateException("GraphQL errors: $errors$nullHint")
         }
 
         return response.getData<Map<String, Any>>()
     }
+
+    private fun nullPaths(
+        value: Any?,
+        path: String = "",
+    ): List<String> =
+        when (value) {
+            null -> listOf(path)
+            is Map<*, *> ->
+                value.flatMap { (key, child) ->
+                    nullPaths(child, if (path.isEmpty()) "$key" else "$path.$key")
+                }
+            is List<*> -> value.flatMapIndexed { index, child -> nullPaths(child, "$path[$index]") }
+            else -> emptyList()
+        }
 }

@@ -41,6 +41,7 @@ internal object TestKeys {
         tid: String? = TENANT_ID,
         idtyp: String? = "app",
         roles: List<String>? = listOf("Records.Read.All"),
+        scp: String? = null,
     ): String =
         PlainJWT(
             JWTClaimsSet
@@ -48,6 +49,7 @@ internal object TestKeys {
                 .claim("tid", tid)
                 .claim("idtyp", idtyp)
                 .claim("roles", roles)
+                .claim("scp", scp)
                 .build(),
         ).serialize()
 

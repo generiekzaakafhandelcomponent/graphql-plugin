@@ -59,6 +59,7 @@ import {
 | privateKey    | PEM    | `PRIVATE_KEY_JWT`                              | RSA private key (at least 2048 bits) as PKCS#8 (`BEGIN PRIVATE KEY`, preferred) or PKCS#1 (`BEGIN RSA PRIVATE KEY`). Not encrypted. Stored as a secret |
 | certificate   | PEM    | `PRIVATE_KEY_JWT`                              | Public certificate (`BEGIN CERTIFICATE`) of `privateKey`, as uploaded to the app registration                     |
 | resourceUri   | string | `PRIVATE_KEY_JWT`, Entra `CLIENT_SECRET`       | The API to call, e.g. `https://graph.microsoft.com` or `api://<app-id>`. The scope is always `{resourceUri}/.default` |
+| restBaseUrl   | string | No (only for `rest-post`)                      | Base URL of the REST API that `rest-post` calls, e.g. `https://api.example.com`. The access token is only sent to this host |
 
 Properties of other auth types are ignored. The configuration is validated when it is saved; an invalid property fails
 the save with an error that starts with the property name, e.g. `tenantId: must be a GUID (directory/tenant ID)`.
@@ -84,7 +85,8 @@ signs a new JWT with `privateKey` (RS256) with:
 - claims: `iss` and `sub` = `clientId`, `aud` = the token endpoint, `iat`, `nbf`, `exp` = `iat` + 2 minutes, a random `jti`
 
 Only application permissions are supported (no delegated permissions or user context). For both Entra ID variants
-the plugin rejects an access token whose `tid` claim differs from `tenantId`, whose `idtyp` claim is not `app`, or that
+the plugin rejects an access token whose `tid` claim differs from `tenantId`, whose `idtyp` claim is present and not `app` (custom APIs
+usually omit `idtyp`, which is accepted), that has an `scp` claim (only user tokens have one), or that
 has no `roles` claim (which means admin consent for the application permissions is missing).
 
 ### Token handling
@@ -112,7 +114,7 @@ stored the next time the configuration is saved.
 
 1. Create a key pair and a self-signed certificate, for example:
    ```shell
-   openssl req -x509 -newkey rsa:2048 -nodes -keyout private-key.pem -out certificate.pem -days 365 -subj "/CN=valtimo-graphql"
+   openssl req -x509 -newkey rsa:2048 -nodes -keyout private-key.pem -out certificate.crt -days 365 -subj "/CN=valtimo-graphql"
    ```
 2. In the Azure portal, open the app registration (single tenant) and upload `certificate.pem` under
    **Certificates & secrets > Certificates**.
@@ -143,6 +145,42 @@ variable. When the response contains GraphQL errors, the service task fails with
 | query                     | string | Yes      | The GraphQL query document                                                                                   |
 | variables                 | string | No       | JSON object with query variables. String values with a value resolver prefix (e.g. `pv:caseId`) are resolved |
 | resultProcessVariableName | string | Yes      | Name of the process variable where the response data is stored                                               |
+
+### REST POST
+
+Key: `rest-post`. POSTs a JSON body to `{restBaseUrl}/{path}` with the access token of the configured `CLIENT_SECRET` or
+`PRIVATE_KEY_JWT` authentication as bearer token, and stores the parsed JSON response in a process variable (`null` when
+the response is empty). On HTTP 401 the token is renewed and the request retried once; any other error status fails the
+service task, unless it is listed in `handledStatusCodes`. With `authType` `NONE` or without `restBaseUrl` the action fails.
+
+| Parameter                 | Type   | Required | Description                                                                                                  |
+|---------------------------|--------|----------|--------------------------------------------------------------------------------------------------------------|
+| path                      | string | Yes      | Path relative to `restBaseUrl`, e.g. `/api/v1/cases`. An absolute URL is refused                             |
+| body                      | string | No       | JSON body. String values with a value resolver prefix (e.g. `pv:caseId`) are resolved at any depth, also in arrays |
+| resultProcessVariableName | string | Yes      | Name of the process variable where the response is stored                                                    |
+| handledStatusCodes        | string | No       | Comma-separated HTTP error codes (400-599), e.g. `422,409`, that do not fail the task. See below            |
+
+#### Handling HTTP error codes in the process
+
+For a status listed in `handledStatusCodes` the task completes and the result variable holds
+`{"status": <code>, "body": <response body>}`. The body is parsed as JSON when possible, otherwise kept as text
+(`null` when empty). Route on it with an exclusive gateway after the task, e.g. `${result.status == 422}`; this
+assumes the success response is a JSON object, which then simply has no `status` (unless the API itself returns one).
+
+The action does not throw a `BpmnError`: plugin actions run in the service task's start listener, and Operaton does
+not route a `BpmnError` from a listener to an error boundary event. For BPMN error semantics, wrap the task in an
+embedded subprocess, let the gateway branch end in an Error End Event with the wanted error code, and put the error
+boundary event on the subprocess.
+
+```mermaid
+flowchart LR
+    subgraph sub[Embedded subprocess]
+        A[REST POST<br/>handledStatusCodes = 422] --> G{result.status == 422?}
+        G -- no --> E1((End))
+        G -- yes --> E2((Error End<br/>VALIDATION_FAILED))
+    end
+    sub -. error boundary VALIDATION_FAILED .-> H[Handle validation error]
+```
 
 ## Usage
 

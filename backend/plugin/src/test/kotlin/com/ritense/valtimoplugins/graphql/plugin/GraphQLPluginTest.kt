@@ -27,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -34,6 +35,10 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.operaton.bpm.engine.delegate.DelegateExecution
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
 
 internal class GraphQLPluginTest {
     private lateinit var graphqlClient: GraphQLClient
@@ -171,6 +176,145 @@ internal class GraphQLPluginTest {
         assertEquals("privateKey", e.property)
     }
 
+    @Test
+    fun `rest-post should resolve nested placeholders and post to the path under the base url`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com/"
+        whenever(valueResolver.supportsValue(any())).thenAnswer { (it.arguments[0] as String).startsWith("pv:") }
+        whenever(valueResolver.resolveValues(PROCESS_INSTANCE_ID, execution, listOf("pv:caseId", "pv:tag")))
+            .thenReturn(mapOf("pv:caseId" to "123", "pv:tag" to "urgent"))
+        whenever(graphqlClient.post(any(), any(), any())).thenReturn(mapOf("ok" to true))
+
+        plugin.restPost(
+            execution,
+            "/cases",
+            """{"case": {"id": "pv:caseId", "tags": ["pv:tag", "fixed"], "count": 2}, "ref": "pv:caseId"}""",
+            "result",
+        )
+
+        verify(graphqlClient).post(
+            "https://api.example.com/cases",
+            mapOf("case" to mapOf("id" to "123", "tags" to listOf("urgent", "fixed"), "count" to 2), "ref" to "123"),
+            OAUTH2,
+        )
+        verify(execution).setVariable("result", mapOf("ok" to true))
+    }
+
+    @Test
+    fun `rest-post should store status and parsed body of a handled error status`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+        whenever(graphqlClient.post(any(), anyOrNull(), any())).thenThrow(
+            HttpClientErrorException.create(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "",
+                HttpHeaders.EMPTY,
+                """{"error": "invalid"}""".toByteArray(),
+                null,
+            ),
+        )
+
+        plugin.restPost(execution, "/cases", null, "result", " 409, 422 ")
+
+        verify(execution).setVariable("result", mapOf("status" to 422, "body" to mapOf("error" to "invalid")))
+    }
+
+    @Test
+    fun `rest-post should store a non-json error body as text`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+        whenever(graphqlClient.post(any(), anyOrNull(), any())).thenThrow(
+            HttpServerErrorException.create(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "",
+                HttpHeaders.EMPTY,
+                "down".toByteArray(),
+                null,
+            ),
+        )
+
+        plugin.restPost(execution, "/cases", null, "result", "503")
+
+        verify(execution).setVariable("result", mapOf("status" to 503, "body" to "down"))
+    }
+
+    @Test
+    fun `rest-post should rethrow an error status that is not handled`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+        whenever(
+            graphqlClient.post(any(), anyOrNull(), any()),
+        ).thenThrow(HttpClientErrorException(HttpStatus.BAD_REQUEST))
+
+        val e = assertThrows<HttpClientErrorException> { plugin.restPost(execution, "/cases", null, "result", "422") }
+
+        assertEquals(HttpStatus.BAD_REQUEST, e.statusCode)
+        verify(execution, never()).setVariable(any(), any())
+    }
+
+    @Test
+    fun `rest-post should refuse invalid handled status codes before posting`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+
+        val e =
+            assertThrows<IllegalArgumentException> { plugin.restPost(execution, "/cases", null, "result", "422,abc") }
+
+        assertEquals("handledStatusCodes must be comma-separated HTTP error codes (400-599), got 'abc'", e.message)
+        verify(graphqlClient, never()).post(any(), any(), any())
+    }
+
+    @Test
+    fun `rest-post should post null body when body is blank`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+
+        plugin.restPost(execution, "cases", " ", "result")
+
+        verify(graphqlClient).post("https://api.example.com/cases", null, OAUTH2)
+    }
+
+    @Test
+    fun `rest-post should fail without OAuth2 authentication`() {
+        plugin.restBaseUrl = "https://api.example.com"
+
+        val e = assertThrows<InvalidPluginPropertyException> { plugin.restPost(execution, "/cases", null, "result") }
+
+        assertEquals("authType", e.property)
+        verify(graphqlClient, never()).post(any(), any(), any())
+    }
+
+    @Test
+    fun `rest-post should fail without base url`() {
+        configureOAuth2()
+
+        val e = assertThrows<InvalidPluginPropertyException> { plugin.restPost(execution, "/cases", null, "result") }
+
+        assertEquals("restBaseUrl", e.property)
+    }
+
+    @Test
+    fun `rest-post should refuse an absolute url as path so the token stays on the base url host`() {
+        configureOAuth2()
+        plugin.restBaseUrl = "https://api.example.com"
+
+        assertThrows<IllegalArgumentException> {
+            plugin.restPost(
+                execution,
+                "https://evil.example.com/x",
+                null,
+                "result",
+            )
+        }
+        verify(graphqlClient, never()).post(any(), any(), any())
+    }
+
+    private fun configureOAuth2() {
+        plugin.tokenUrl = OAUTH2.tokenUrl
+        plugin.clientId = OAUTH2.clientId
+        plugin.clientSecret = OAUTH2.clientSecret
+    }
+
     private fun executeAndCaptureVariables(variables: String?): Map<String, Any?> {
         plugin.graphQlByInput(execution, QUERY, variables, "result")
 
@@ -189,5 +333,6 @@ internal class GraphQLPluginTest {
     companion object {
         private const val PROCESS_INSTANCE_ID = "process-instance-id"
         private const val QUERY = "query { cases { id } }"
+        private val OAUTH2 = ClientSecretAuthentication("http://auth.example.com/token", "client-id", "client-secret")
     }
 }

@@ -20,11 +20,12 @@ import {PluginTranslatePipeModule} from "@valtimo/plugin";
 import {FormModule, InputModule as ValtimoInputModule, EditorModule, SelectModule} from "@valtimo/components";
 import {GraphQLPluginConfigurationComponent} from "./components/graphql-plugin-configuration/graphql-plugin-configuration.component";
 import {GraphQlByInputActionConfigurationComponent} from "./components/graphql-by-input-action-configuration/graphql-by-input-action-configuration.component";
+import {RestPostActionConfigurationComponent} from "./components/rest-post-action-configuration/rest-post-action-configuration.component";
 
 @NgModule({
-  declarations: [GraphQLPluginConfigurationComponent, GraphQlByInputActionConfigurationComponent],
+  declarations: [GraphQLPluginConfigurationComponent, GraphQlByInputActionConfigurationComponent, RestPostActionConfigurationComponent],
   imports: [CommonModule, PluginTranslatePipeModule, FormModule, ValtimoInputModule, EditorModule, SelectModule],
-  exports: [GraphQLPluginConfigurationComponent, GraphQlByInputActionConfigurationComponent],
+  exports: [GraphQLPluginConfigurationComponent, GraphQlByInputActionConfigurationComponent, RestPostActionConfigurationComponent],
 })
 export class GraphQLPluginModule {
 }
