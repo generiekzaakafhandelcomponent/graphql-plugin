@@ -46,11 +46,13 @@ class GraphQLClient(
         variables: Map<String, Any?>,
         authentication: GraphQLAuthentication = NoAuthentication,
     ): Map<String, Any>? {
-        val cachedClient = graphQlClientCache.computeIfAbsent(graphqlUrl) {
-            HttpSyncGraphQlClient.builder(restClient)
-                .url(graphqlUrl)
-                .build()
-        }
+        val cachedClient =
+            graphQlClientCache.computeIfAbsent(graphqlUrl) {
+                HttpSyncGraphQlClient
+                    .builder(restClient)
+                    .url(graphqlUrl)
+                    .build()
+            }
         if (authentication !is OAuth2Authentication) {
             return execute(cachedClient, query, variables)
         }
@@ -87,7 +89,8 @@ class GraphQLClient(
         body: Any?,
         accessToken: String,
     ): Any? =
-        restClient.post()
+        restClient
+            .post()
             .uri(url)
             .headers { it.setBearerAuth(accessToken) }
             .contentType(MediaType.APPLICATION_JSON)
@@ -104,31 +107,42 @@ class GraphQLClient(
         query: String,
         variables: Map<String, Any?>,
     ): Map<String, Any>? {
-        val response = client.document(query)
-            .variables(variables)
-            .executeSync()
+        val response =
+            client
+                .document(query)
+                .variables(variables)
+                .executeSync()
 
         if (response.errors.isNotEmpty()) {
-            val errors = response.errors.joinToString("; ") { error ->
-                buildString {
-                    append(error.message)
-                    if (error.path.isNotEmpty()) append(" (path: ${error.path})")
-                    if (error.extensions.isNotEmpty()) append(" (extensions: ${error.extensions})")
+            val errors =
+                response.errors.joinToString("; ") { error ->
+                    buildString {
+                        append(error.message)
+                        if (error.path.isNotEmpty()) append(" (path: ${error.path})")
+                        if (error.extensions.isNotEmpty()) append(" (extensions: ${error.extensions})")
+                    }
                 }
-            }
-            // Servers often omit the field name for input errors, so name the null variables ourselves (names only, no values).
+            // Servers often omit the field name for input errors; name null variables (names only, no values).
             val nullVariables = nullPaths(variables)
-            val nullHint = if (nullVariables.isEmpty()) "" else ". Variables that are null: ${nullVariables.joinToString()}"
+            val nullHint =
+                if (nullVariables.isEmpty()) "" else ". Variables that are null: ${nullVariables.joinToString()}"
             throw IllegalStateException("GraphQL errors: $errors$nullHint")
         }
 
         return response.getData<Map<String, Any>>()
     }
 
-    private fun nullPaths(value: Any?, path: String = ""): List<String> = when (value) {
-        null -> listOf(path)
-        is Map<*, *> -> value.flatMap { (key, child) -> nullPaths(child, if (path.isEmpty()) "$key" else "$path.$key") }
-        is List<*> -> value.flatMapIndexed { index, child -> nullPaths(child, "$path[$index]") }
-        else -> emptyList()
-    }
+    private fun nullPaths(
+        value: Any?,
+        path: String = "",
+    ): List<String> =
+        when (value) {
+            null -> listOf(path)
+            is Map<*, *> ->
+                value.flatMap { (key, child) ->
+                    nullPaths(child, if (path.isEmpty()) "$key" else "$path.$key")
+                }
+            is List<*> -> value.flatMapIndexed { index, child -> nullPaths(child, "$path[$index]") }
+            else -> emptyList()
+        }
 }

@@ -44,7 +44,13 @@ internal object TestKeys {
         scp: String? = null,
     ): String =
         PlainJWT(
-            JWTClaimsSet.Builder().claim("tid", tid).claim("idtyp", idtyp).claim("roles", roles).claim("scp", scp).build(),
+            JWTClaimsSet
+                .Builder()
+                .claim("tid", tid)
+                .claim("idtyp", idtyp)
+                .claim("roles", roles)
+                .claim("scp", scp)
+                .build(),
         ).serialize()
 
     private fun resource(name: String) = TestKeys::class.java.getResource("/auth/$name")!!.readText()

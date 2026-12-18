@@ -42,21 +42,25 @@ object ClientAssertionFactory {
         privateKey: RSAPrivateKey,
         certificate: X509Certificate,
     ): String {
-        val header = JWSHeader.Builder(JWSAlgorithm.RS256)
-            .type(JOSEObjectType.JWT)
-            .x509CertThumbprint(thumbprint("SHA-1", certificate))
-            .x509CertSHA256Thumbprint(thumbprint("SHA-256", certificate))
-            .build()
+        val header =
+            JWSHeader
+                .Builder(JWSAlgorithm.RS256)
+                .type(JOSEObjectType.JWT)
+                .x509CertThumbprint(thumbprint("SHA-1", certificate))
+                .x509CertSHA256Thumbprint(thumbprint("SHA-256", certificate))
+                .build()
         val now = Instant.now().truncatedTo(ChronoUnit.SECONDS)
-        val claims = JWTClaimsSet.Builder()
-            .issuer(clientId)
-            .subject(clientId)
-            .audience(tokenEndpoint)
-            .issueTime(Date.from(now))
-            .notBeforeTime(Date.from(now))
-            .expirationTime(Date.from(now.plusSeconds(LIFETIME_SECONDS)))
-            .jwtID(UUID.randomUUID().toString())
-            .build()
+        val claims =
+            JWTClaimsSet
+                .Builder()
+                .issuer(clientId)
+                .subject(clientId)
+                .audience(tokenEndpoint)
+                .issueTime(Date.from(now))
+                .notBeforeTime(Date.from(now))
+                .expirationTime(Date.from(now.plusSeconds(LIFETIME_SECONDS)))
+                .jwtID(UUID.randomUUID().toString())
+                .build()
         return SignedJWT(header, claims).apply { sign(RSASSASigner(privateKey)) }.serialize()
     }
 
